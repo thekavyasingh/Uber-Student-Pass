@@ -1,0 +1,977 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Uber Student Pass</title>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@700;800&family=DM+Sans:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+body{background:#0a0a0a;color:#f0f0f0;font-family:'DM Sans',sans-serif;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:20px}
+.app{width:100%;max-width:430px}
+.screen{display:none;animation:fadeIn .35s ease}
+.screen.active{display:block}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:28px;padding-top:8px}
+.logo{font-family:'Syne',sans-serif;font-weight:800;font-size:17px}
+.logo span{color:#00c853}
+.step-dots{display:flex;gap:5px}
+.sd{width:6px;height:6px;border-radius:50%;background:#222;transition:all .3s}
+.sd.a{background:#00c853;width:16px;border-radius:3px}
+
+h2{font-family:'Syne',sans-serif;font-size:24px;font-weight:800;letter-spacing:-.8px;margin-bottom:7px;line-height:1.1}
+.sub{font-size:13px;color:#555;margin-bottom:22px;line-height:1.6}
+
+/* LOCATION PERMISSION */
+.loc-perm-box{background:#111;border:1px solid #1e1e1e;border-radius:18px;padding:32px 24px;text-align:center;margin-bottom:18px}
+.loc-perm-icon{font-size:48px;margin-bottom:16px}
+.loc-perm-title{font-family:'Syne',sans-serif;font-size:18px;font-weight:800;margin-bottom:8px}
+.loc-perm-desc{font-size:13px;color:#666;line-height:1.6;margin-bottom:20px}
+.loc-perm-why{background:#0f0f0f;border:1px solid #1a1a1a;border-radius:10px;padding:12px 14px;font-size:12px;color:#555;line-height:1.7;text-align:left}
+.loc-perm-why span{color:#888}
+
+/* UPLOAD */
+.upload-zone{border:2px dashed #222;border-radius:18px;padding:40px 20px;text-align:center;cursor:pointer;transition:all .25s;background:#0f0f0f;position:relative;margin-bottom:12px}
+.upload-zone:hover,.upload-zone.drag{border-color:#00c853;background:rgba(0,200,83,.03)}
+.upload-zone input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%}
+.upload-icon{font-size:34px;margin-bottom:10px}
+.upload-title{font-family:'Syne',sans-serif;font-weight:700;font-size:15px;margin-bottom:4px}
+.upload-hint{font-size:12px;color:#444}
+.file-row{display:none;align-items:center;gap:12px;background:#141414;border:1px solid #1e1e1e;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.file-row.show{display:flex}
+.file-name{font-size:13px;font-weight:500;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* SEARCH */
+.search-wrap{position:relative;margin-bottom:8px}
+.search-ico{position:absolute;left:14px;top:50%;transform:translateY(-50%);font-size:14px;pointer-events:none}
+.search-in{width:100%;background:#111;border:1px solid #1e1e1e;border-radius:13px;padding:14px 14px 14px 40px;font-size:14px;color:#f0f0f0;font-family:'DM Sans',sans-serif;outline:none;transition:border-color .2s}
+.search-in:focus{border-color:#333}
+.search-in::placeholder{color:#3a3a3a}
+.search-results{background:#111;border:1px solid #1e1e1e;border-radius:13px;overflow:hidden;margin-bottom:12px;display:none;max-height:220px;overflow-y:auto}
+.search-results.show{display:block}
+.sr-item{display:flex;align-items:flex-start;gap:11px;padding:12px 14px;cursor:pointer;transition:background .15s;border-bottom:1px solid #161616}
+.sr-item:last-child{border-bottom:none}
+.sr-item:hover{background:#161616}
+.sr-icon{font-size:16px;margin-top:1px;flex-shrink:0}
+.sr-name{font-size:13px;font-weight:500;margin-bottom:2px;line-height:1.3}
+.sr-addr{font-size:11px;color:#555;line-height:1.4}
+.sr-loading{padding:14px;text-align:center;font-size:13px;color:#555}
+
+.route-card{background:#111;border:1px solid #1e1e1e;border-radius:14px;padding:14px;margin-bottom:14px;display:none}
+.route-card.show{display:block}
+.rc-row{display:flex;align-items:center;gap:9px;padding:4px 0}
+.rcdot{width:8px;height:8px;border-radius:50%;flex-shrink:0}
+.rcdot.f{background:#555}.rcdot.t{background:#00c853}
+.rcline{width:2px;height:16px;background:#222;margin-left:3px}
+.rclabel{font-size:12px;color:#888;flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.rc-meta{display:flex;gap:10px;margin-top:10px;padding-top:10px;border-top:1px solid #161616}
+.rc-meta-item{flex:1;text-align:center}
+.rc-meta-num{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:#00c853}
+.rc-meta-lbl{font-size:10px;color:#555;text-transform:uppercase;letter-spacing:.05em;margin-top:1px}
+
+/* BUTTONS */
+.btn-g{width:100%;background:#00c853;color:#000;font-family:'Syne',sans-serif;font-weight:800;font-size:15px;padding:16px;border-radius:99px;border:none;cursor:pointer;transition:all .2s}
+.btn-g:hover{background:#00e060;transform:translateY(-1px)}
+.btn-g:disabled{background:#1a1a1a;color:#333;cursor:not-allowed;transform:none}
+.btn-ghost{width:100%;background:transparent;color:#666;font-size:13px;padding:12px;border-radius:99px;border:1px solid #1e1e1e;cursor:pointer;transition:all .2s;margin-top:8px;font-family:'DM Sans',sans-serif}
+.btn-ghost:hover{color:#f0f0f0;border-color:#333}
+
+/* VERIFY */
+.vcenter{text-align:center;padding:28px 0}
+.spinner{width:56px;height:56px;border:3px solid #1e1e1e;border-top-color:#00c853;border-radius:50%;animation:spin .8s linear infinite;margin:0 auto 20px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.vsteps{text-align:left;margin-top:26px;display:flex;flex-direction:column;gap:10px}
+.vstep{display:flex;align-items:center;gap:9px;font-size:13px;color:#333;transition:all .3s}
+.vstep.done{color:#f0f0f0}
+.vi{width:16px;font-size:13px;transition:all .3s}
+.vstep.done .vi{color:#00c853}
+
+/* RIDES */
+.ride-card{background:#111;border:1px solid #1e1e1e;border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:10px;margin-bottom:8px;cursor:pointer;transition:all .2s;position:relative}
+.ride-card:hover{border-color:#2a2a2a;background:#141414}
+.ride-card.sel{border-color:#00c853;background:rgba(0,200,83,.04)}
+.re{font-size:26px}.ri{flex:1}
+.rname{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;margin-bottom:1px}
+.rmeta{font-size:11px;color:#555}
+.rprices{text-align:right}
+.rorig{font-size:11px;color:#444;text-decoration:line-through;margin-bottom:1px}
+.rnew{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:#00c853}
+.rtag{position:absolute;top:-7px;right:9px;background:#00c853;color:#000;font-size:9px;font-weight:800;padding:2px 7px;border-radius:99px}
+
+/* PASSENGERS */
+.slabel{font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#444;margin-bottom:10px}
+.plist{display:flex;flex-direction:column;gap:7px;margin-bottom:12px}
+.pitem{display:flex;align-items:center;gap:10px;background:#111;border:1px solid #1e1e1e;border-radius:13px;padding:12px 14px;position:relative}
+.pavatar{width:34px;height:34px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;background:#1a1a1a}
+.pname{font-size:13px;font-weight:500;margin-bottom:1px}
+.psub{font-size:11px;color:#555}
+.pchk{margin-left:auto;color:#00c853;font-size:16px}
+.pbadge{position:absolute;right:38px;top:50%;transform:translateY(-50%);background:rgba(0,200,83,.12);border:1px solid rgba(0,200,83,.2);color:#00c853;font-size:10px;font-weight:700;padding:2px 6px;border-radius:99px}
+.add-row{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px dashed #222;border-radius:13px;cursor:pointer;transition:all .2s;margin-bottom:16px}
+.add-row:hover{border-color:#444}
+.add-ico{width:34px;height:34px;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:16px;color:#555}
+.add-txt{font-size:13px;color:#555}
+
+/* MODAL */
+.modal-ov{position:fixed;inset:0;background:rgba(0,0,0,.85);display:none;align-items:flex-end;justify-content:center;z-index:500;padding:16px}
+.modal-ov.show{display:flex}
+.modal{background:#141414;border:1px solid #2a2a2a;border-radius:22px 22px 14px 14px;padding:24px;width:100%;max-width:430px;animation:slideUp .3s ease}
+@keyframes slideUp{from{transform:translateY(40px);opacity:0}to{transform:translateY(0);opacity:1}}
+.modal h3{font-family:'Syne',sans-serif;font-size:17px;font-weight:800;margin-bottom:16px}
+.minput{width:100%;background:#0f0f0f;border:1px solid #2a2a2a;border-radius:11px;padding:12px 14px;font-size:13px;color:#f0f0f0;font-family:'DM Sans',sans-serif;outline:none;margin-bottom:10px}
+.minput::placeholder{color:#444}
+.relgrid{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:16px}
+.rbtn{background:#0f0f0f;border:1px solid #222;border-radius:9px;padding:9px;font-size:12px;cursor:pointer;transition:all .2s;display:flex;align-items:center;gap:6px;color:#666}
+.rbtn:hover{border-color:#333;color:#f0f0f0}
+.rbtn.sel{border-color:#00c853;background:rgba(0,200,83,.06);color:#00c853}
+.macts{display:flex;gap:8px}
+.mcancel{flex:1;background:#1a1a1a;color:#666;border:none;border-radius:99px;padding:12px;font-family:'DM Sans',sans-serif;font-size:13px;cursor:pointer}
+.mok{flex:2;background:#00c853;color:#000;border:none;border-radius:99px;padding:12px;font-family:'Syne',sans-serif;font-weight:800;font-size:13px;cursor:pointer}
+
+/* SUMMARY */
+.sum-card{background:#111;border:1px solid #1e1e1e;border-radius:16px;padding:17px;margin-bottom:12px}
+.sum-row{display:flex;justify-content:space-between;align-items:center;padding:6px 0;border-bottom:1px solid #161616;font-size:13px}
+.sum-row:last-child{border-bottom:none;padding-top:12px}
+.slbl{color:#666}
+.sval{font-weight:500;text-align:right;max-width:220px}
+.sval.g{color:#00c853;font-family:'Syne',sans-serif;font-weight:800}
+.sval.big{color:#f0f0f0;font-family:'Syne',sans-serif;font-weight:800;font-size:19px}
+.save-pill{background:rgba(0,200,83,.08);border:1px solid rgba(0,200,83,.18);border-radius:11px;padding:11px 14px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between}
+.sp-lbl{font-size:12px;color:#888}
+.sp-val{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:#00c853}
+
+/* MAP SCREEN */
+#map{width:100%;height:320px;border-radius:16px;border:1px solid #1e1e1e;margin-bottom:12px;z-index:1}
+.map-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.map-title-txt{font-family:'Syne',sans-serif;font-size:14px;font-weight:800}
+.live-badge{display:flex;align-items:center;gap:5px;background:rgba(0,200,83,.1);border:1px solid rgba(0,200,83,.2);border-radius:99px;padding:4px 10px;font-size:11px;color:#00c853;font-weight:600}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#00c853;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.3}}
+
+.eta-strip{background:#111;border:1px solid #1e1e1e;border-radius:14px;padding:14px 16px;display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.eta-left .enum{font-family:'Syne',sans-serif;font-size:28px;font-weight:800;color:#00c853;line-height:1}
+.eta-left .elbl{font-size:11px;color:#555;margin-top:2px}
+.eta-mid{text-align:center}
+.eta-mid .phaseico{font-size:24px}
+.eta-mid .phaselbl{font-size:10px;color:#555;margin-top:3px}
+.eta-right{text-align:right}
+.eta-right .edist{font-family:'Syne',sans-serif;font-size:16px;font-weight:700}
+.eta-right .edlbl{font-size:11px;color:#555;margin-top:2px}
+
+.driver-row{background:#111;border:1px solid #1e1e1e;border-radius:14px;padding:14px 16px;display:flex;align-items:center;gap:11px;margin-bottom:12px}
+.dav{width:40px;height:40px;background:#1e1e1e;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px}
+.dname{font-family:'Syne',sans-serif;font-size:13px;font-weight:700;margin-bottom:2px}
+.dsub{font-size:11px;color:#555}
+.deta{font-family:'Syne',sans-serif;font-size:16px;font-weight:800;color:#00c853;margin-left:auto}
+
+.pax-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+.pchip{background:#141414;border:1px solid #1e1e1e;border-radius:99px;padding:5px 10px;font-size:11px;display:flex;align-items:center;gap:4px}
+.pcdot{width:5px;height:5px;border-radius:50%;background:#00c853}
+
+/* ARRIVED */
+.arrived-center{text-align:center;padding:12px 0 20px}
+.arrived-ring{width:78px;height:78px;border-radius:50%;background:rgba(0,200,83,.1);border:2px solid rgba(0,200,83,.3);display:flex;align-items:center;justify-content:center;font-size:30px;margin:0 auto 16px;animation:popIn .4s cubic-bezier(.34,1.56,.64,1)}
+@keyframes popIn{from{transform:scale(0)}to{transform:scale(1)}}
+
+/* Map dark theme overrides */
+.leaflet-tile{filter:brightness(0.55) saturate(0.4) hue-rotate(180deg) invert(1) contrast(1.1)}
+.leaflet-container{background:#0d0d0d!important}
+.leaflet-control-zoom a{background:#141414!important;color:#f0f0f0!important;border-color:#333!important}
+.leaflet-control-attribution{background:rgba(0,0,0,.7)!important;color:#555!important;font-size:9px!important}
+.leaflet-control-attribution a{color:#555!important}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- S1: LOCATION PERMISSION -->
+<div class="screen active" id="s1">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd"></div><div class="sd"></div><div class="sd"></div><div class="sd"></div><div class="sd"></div></div>
+  </div>
+  <h2>Enable location<br>access</h2>
+  <p class="sub">We need your location to show nearby pickups, calculate real distances, and track your ride live.</p>
+  <div class="loc-perm-box">
+    <div class="loc-perm-icon">📍</div>
+    <div class="loc-perm-title">Allow location access</div>
+    <div class="loc-perm-desc">Uber Student Pass uses your GPS to find your exact position on the map and give you accurate ETAs.</div>
+    <div class="loc-perm-why">
+      <span>Why we need this:</span><br>
+      · Set your pickup to current location instantly<br>
+      · Calculate real driving distance & fare<br>
+      · Live vehicle tracking on the map
+    </div>
+  </div>
+  <button class="btn-g" onclick="requestLocation()">Allow Location & Continue</button>
+  <button class="btn-ghost" onclick="skipLocation()">Skip — enter address manually</button>
+</div>
+
+<!-- S2: UPLOAD -->
+<div class="screen" id="s2">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd"></div><div class="sd"></div><div class="sd"></div><div class="sd"></div></div>
+  </div>
+  <h2>Verify your<br>student ID</h2>
+  <p class="sub">Upload your student ID to unlock exclusive discounts on every ride.</p>
+  <div class="upload-zone" id="uploadZone">
+    <input type="file" id="fileInput" accept="image/*,.pdf" onchange="onFile(this)">
+    <div class="upload-icon">🪪</div>
+    <div class="upload-title">Upload Student ID</div>
+    <div class="upload-hint">JPG, PNG or PDF · Max 10MB</div>
+  </div>
+  <div class="file-row" id="fileRow">
+    <span style="font-size:20px">📄</span>
+    <span class="file-name" id="fileName"></span>
+    <span style="color:#00c853;font-size:17px">✓</span>
+  </div>
+  <button class="btn-g" id="verifyBtn" disabled onclick="goVerify()">Verify & Unlock Discounts</button>
+</div>
+
+<!-- S3: VERIFYING -->
+<div class="screen" id="s3">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd"></div><div class="sd"></div><div class="sd"></div></div>
+  </div>
+  <div class="vcenter">
+    <div class="spinner"></div>
+    <h2>Verifying ID…</h2>
+    <p class="sub">Just a few seconds.</p>
+    <div class="vsteps">
+      <div class="vstep" id="v1"><span class="vi">○</span> Scanning document</div>
+      <div class="vstep" id="v2"><span class="vi">○</span> Confirming student status</div>
+      <div class="vstep" id="v3"><span class="vi">○</span> Activating student discounts</div>
+    </div>
+  </div>
+</div>
+
+<!-- S4: LOCATION PICKER -->
+<div class="screen" id="s4">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd"></div><div class="sd"></div></div>
+  </div>
+  <h2>Where to?</h2>
+  <p class="sub">Search any location — student discount auto-applies.</p>
+
+  <div class="search-wrap">
+    <span class="search-ico">📍</span>
+    <input class="search-in" id="fromSearch" placeholder="Pickup — or use your location" autocomplete="off" oninput="searchPlace('from',this.value)">
+  </div>
+  <div class="search-results" id="fromResults"></div>
+
+  <div class="search-wrap">
+    <span class="search-ico">🏁</span>
+    <input class="search-in" id="toSearch" placeholder="Where are you going?" autocomplete="off" oninput="searchPlace('to',this.value)">
+  </div>
+  <div class="search-results" id="toResults"></div>
+
+  <div class="route-card" id="routeCard">
+    <div class="rc-row"><div class="rcdot f"></div><span class="rclabel" id="rcFrom"></span></div>
+    <div style="display:flex;padding-left:3px"><div class="rcline"></div></div>
+    <div class="rc-row"><div class="rcdot t"></div><span class="rclabel" id="rcTo"></span></div>
+    <div class="rc-meta">
+      <div class="rc-meta-item"><div class="rc-meta-num" id="rcDist">—</div><div class="rc-meta-lbl">km</div></div>
+      <div class="rc-meta-item"><div class="rc-meta-num" id="rcTime">—</div><div class="rc-meta-lbl">min drive</div></div>
+      <div class="rc-meta-item"><div class="rc-meta-num" id="rcBase">—</div><div class="rc-meta-lbl">base fare ₹</div></div>
+    </div>
+  </div>
+  <button class="btn-g" id="locBtn" disabled onclick="go('s5')">Choose Ride →</button>
+</div>
+
+<!-- S5: RIDE + PASSENGERS -->
+<div class="screen" id="s5">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd"></div></div>
+  </div>
+  <h2>Pick your ride</h2>
+  <p class="sub">Prices calculated from your actual route distance.</p>
+  <div id="rideList"></div>
+  <div class="slabel" style="margin-top:20px">Passengers</div>
+  <div class="plist" id="pList"></div>
+  <div class="add-row" onclick="openModal()">
+    <div class="add-ico">＋</div>
+    <div class="add-txt">Add friend or family member</div>
+  </div>
+  <button class="btn-g" onclick="buildSummary();go('s6')">Review Booking →</button>
+</div>
+
+<!-- S6: SUMMARY -->
+<div class="screen" id="s6">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div></div>
+  </div>
+  <h2>Review &amp;<br>Confirm</h2>
+  <p class="sub">Your booking with real-distance pricing.</p>
+  <div class="sum-card" id="sumCard"></div>
+  <div class="save-pill"><span class="sp-lbl">🎓 Student discount saving</span><span class="sp-val" id="totalSave"></span></div>
+  <button class="btn-g" onclick="startTracking()">Confirm & Book →</button>
+  <button class="btn-ghost" onclick="go('s5')">← Edit</button>
+</div>
+
+<!-- S7: LIVE TRACKING -->
+<div class="screen" id="s7">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div></div>
+  </div>
+
+  <div class="map-topbar">
+    <span class="map-title-txt" id="mapTitle">Driver on the way</span>
+    <div class="live-badge"><div class="live-dot"></div>LIVE GPS</div>
+  </div>
+  <div id="map"></div>
+
+  <div class="eta-strip">
+    <div class="eta-left">
+      <div class="enum" id="etaMin">—</div>
+      <div class="elbl" id="etaLbl">min away</div>
+    </div>
+    <div class="eta-mid">
+      <div class="phaseico" id="phaseIco">🚗</div>
+      <div class="phaselbl" id="phaseLbl">Approaching</div>
+    </div>
+    <div class="eta-right">
+      <div class="edist" id="etaDist">— km</div>
+      <div class="edlbl" id="etaDistLbl">to pickup</div>
+    </div>
+  </div>
+
+  <div class="driver-row">
+    <div class="dav">👨‍✈️</div>
+    <div>
+      <div class="dname">Rohit Sharma</div>
+      <div class="dsub" id="dsubTxt">⭐ 4.92 · White Swift Dzire · MH02 AB 1234</div>
+    </div>
+    <div class="deta" id="driverEta">—</div>
+  </div>
+
+  <div class="slabel">Passengers</div>
+  <div class="pax-row" id="paxRow"></div>
+  <div class="save-pill"><span class="sp-lbl">💰 Saved with student pass</span><span class="sp-val" id="liveSave"></span></div>
+</div>
+
+<!-- S8: ARRIVED -->
+<div class="screen" id="s8">
+  <div class="topbar">
+    <div class="logo">uber<span>.</span>student</div>
+    <div class="step-dots"><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div><div class="sd a"></div></div>
+  </div>
+  <div class="arrived-center">
+    <div class="arrived-ring">🎉</div>
+    <h2>Ride Complete!</h2>
+    <p class="sub">You've arrived. Hope you enjoyed the ride!</p>
+  </div>
+  <div class="save-pill" style="margin-top:18px"><span class="sp-lbl">💰 Total saved today</span><span class="sp-val" id="finalSave"></span></div>
+  <div class="sum-card" id="arrivalCard"></div>
+  <button class="btn-ghost" onclick="resetAll()">← Book another ride</button>
+</div>
+
+</div>
+
+<!-- MODAL -->
+<div class="modal-ov" id="modalOv">
+  <div class="modal">
+    <h3>Add passenger</h3>
+    <input class="minput" id="pName" placeholder="Name (e.g. Mum, Riya)">
+    <div class="relgrid">
+      <button class="rbtn" onclick="pickRel(this,'👨‍👩‍👧')">👨‍👩‍👧 Family</button>
+      <button class="rbtn" onclick="pickRel(this,'👫')">👫 Friend</button>
+      <button class="rbtn" onclick="pickRel(this,'🧑‍🎓')">🧑‍🎓 Classmate</button>
+      <button class="rbtn" onclick="pickRel(this,'🤷')">🤷 Other</button>
+    </div>
+    <div class="macts">
+      <button class="mcancel" onclick="closeModal()">Cancel</button>
+      <button class="mok" onclick="addPerson()">Add →</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── STATE ──
+const ST = {
+  userLat: null, userLng: null,
+  fromLat: null, fromLng: null, fromName: '',
+  toLat: null, toLng: null, toName: '',
+  distKm: 0, driveMins: 0, baseFare: 0,
+  ride: null, passengers: [], saving: 0, modalEmoji: '🤷'
+};
+
+const RIDES_DEF = [
+  {emo:'🛺', name:'Uber Auto', perKm:12, base:20},
+  {emo:'🚗', name:'UberGo',   perKm:18, base:35},
+  {emo:'🤝', name:'Uber Share',perKm:14, base:25, tag:'FREE 4×/mo'},
+  {emo:'🚙', name:'Premier',  perKm:28, base:60},
+];
+
+// ── GEOLOCATION ──
+function requestLocation() {
+  if (!navigator.geolocation) { skipLocation(); return; }
+  navigator.geolocation.getCurrentPosition(
+    pos => {
+      ST.userLat = pos.coords.latitude;
+      ST.userLng = pos.coords.longitude;
+      reverseGeocode(ST.userLat, ST.userLng, name => {
+        ST.fromLat = ST.userLat; ST.fromLng = ST.userLng; ST.fromName = name;
+      });
+      go('s2');
+    },
+    () => { skipLocation(); }
+  );
+}
+function skipLocation() { go('s2'); }
+
+async function reverseGeocode(lat, lng, cb) {
+  try {
+    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`);
+    const d = await r.json();
+    const name = d.display_name ? d.display_name.split(',').slice(0,3).join(', ') : `${lat.toFixed(4)}, ${lng.toFixed(4)}`;
+    cb(name);
+    if (ST.fromLat === lat) {
+      document.getElementById('fromSearch').value = name;
+      ST.fromName = name;
+      checkRoute();
+    }
+  } catch(e) { cb(`${lat.toFixed(4)}, ${lng.toFixed(4)}`); }
+}
+
+// ── UPLOAD ──
+function onFile(inp) {
+  if (!inp.files[0]) return;
+  document.getElementById('fileName').textContent = inp.files[0].name;
+  document.getElementById('fileRow').classList.add('show');
+  document.getElementById('uploadZone').style.borderColor = '#00c853';
+  document.getElementById('verifyBtn').disabled = false;
+}
+function goVerify() {
+  go('s3');
+  ['v1','v2','v3'].forEach((id,i) => {
+    setTimeout(() => {
+      const el = document.getElementById(id); el.classList.add('on');
+      el.querySelector('.vi').textContent = '◌';
+      setTimeout(() => {
+        el.classList.add('done');
+        const v = el.querySelector('.vi'); v.textContent = '✓'; v.style.color = '#00c853';
+      }, 700);
+    }, i * 900);
+  });
+  setTimeout(() => {
+    if (ST.userLat && ST.fromName) document.getElementById('fromSearch').value = ST.fromName;
+    go('s4');
+  }, 3400);
+}
+
+// ── PLACE SEARCH (hardcoded locations) ──
+const LOCATIONS = [
+  // Mumbai
+  {ico:'🎓', name:'IIT Bombay', addr:'Powai, Mumbai', lat:19.1334, lng:72.9133},
+  {ico:'🎓', name:'University of Mumbai', addr:'Fort, Mumbai', lat:18.9322, lng:72.8264},
+  {ico:'🎓', name:'NMIMS University', addr:'Vile Parle West, Mumbai', lat:19.1076, lng:72.8340},
+  {ico:'✈️', name:'Chhatrapati Shivaji Int. Airport', addr:'T2, Andheri East, Mumbai', lat:19.0896, lng:72.8656},
+  {ico:'🚉', name:'Mumbai Central Station', addr:'Mumbai Central, Mumbai', lat:18.9696, lng:72.8194},
+  {ico:'🚉', name:'Dadar Station', addr:'Dadar, Mumbai', lat:19.0176, lng:72.8432},
+  {ico:'🚉', name:'Andheri Station', addr:'Andheri, Mumbai', lat:19.1197, lng:72.8464},
+  {ico:'🛍️', name:'Phoenix Palladium Mall', addr:'Lower Parel, Mumbai', lat:18.9936, lng:72.8258},
+  {ico:'🛍️', name:'Infiniti Mall', addr:'Andheri West, Mumbai', lat:19.1317, lng:72.8270},
+  {ico:'🏥', name:'Kokilaben Hospital', addr:'Andheri West, Mumbai', lat:19.1364, lng:72.8296},
+  {ico:'🏥', name:'Lilavati Hospital', addr:'Bandra West, Mumbai', lat:19.0489, lng:72.8268},
+  {ico:'🏢', name:'Bandra Kurla Complex', addr:'BKC, Mumbai', lat:19.0596, lng:72.8656},
+  {ico:'🏢', name:'Nariman Point', addr:'South Mumbai', lat:18.9256, lng:72.8242},
+  {ico:'🏖️', name:'Juhu Beach', addr:'Juhu, Mumbai', lat:19.1075, lng:72.8263},
+  {ico:'🏟️', name:'Wankhede Stadium', addr:'Churchgate, Mumbai', lat:18.9388, lng:72.8250},
+  // Delhi
+  {ico:'🎓', name:'IIT Delhi', addr:'Hauz Khas, New Delhi', lat:28.5459, lng:77.1926},
+  {ico:'🎓', name:'Delhi University', addr:'North Campus, Delhi', lat:28.6892, lng:77.2101},
+  {ico:'✈️', name:'Indira Gandhi Int. Airport', addr:'T3, Delhi', lat:28.5562, lng:77.1000},
+  {ico:'🚉', name:'New Delhi Railway Station', addr:'Paharganj, Delhi', lat:28.6419, lng:77.2194},
+  {ico:'🛍️', name:'Select Citywalk Mall', addr:'Saket, Delhi', lat:28.5276, lng:77.2194},
+  {ico:'🏛️', name:'India Gate', addr:'Rajpath, New Delhi', lat:28.6129, lng:77.2295},
+  {ico:'🏢', name:'Connaught Place', addr:'New Delhi', lat:28.6315, lng:77.2167},
+  // Bangalore
+  {ico:'🎓', name:'IISc Bangalore', addr:'Malleshwaram, Bangalore', lat:13.0212, lng:77.5671},
+  {ico:'✈️', name:'Kempegowda Int. Airport', addr:'Devanahalli, Bangalore', lat:13.1986, lng:77.7066},
+  {ico:'🛍️', name:'UB City Mall', addr:'Vittal Mallya Road, Bangalore', lat:12.9716, lng:77.5985},
+  {ico:'🏢', name:'MG Road', addr:'Bangalore', lat:12.9756, lng:77.6094},
+  // Hyderabad
+  {ico:'🎓', name:'BITS Pilani Hyderabad', addr:'Shameerpet, Hyderabad', lat:17.5449, lng:78.5718},
+  {ico:'✈️', name:'Rajiv Gandhi Int. Airport', addr:'Shamshabad, Hyderabad', lat:17.2403, lng:78.4294},
+  {ico:'🏛️', name:'Charminar', addr:'Old City, Hyderabad', lat:17.3616, lng:78.4747},
+  // Chennai
+  {ico:'🎓', name:'IIT Madras', addr:'Adyar, Chennai', lat:12.9915, lng:80.2337},
+  {ico:'✈️', name:'Chennai Int. Airport', addr:'Meenambakkam, Chennai', lat:12.9941, lng:80.1709},
+  // Pune
+  {ico:'🎓', name:'Savitribai Phule Pune University', addr:'Ganeshkhind, Pune', lat:18.5574, lng:73.8077},
+  {ico:'✈️', name:'Pune Airport', addr:'Lohegaon, Pune', lat:18.5822, lng:73.9197},
+  // Canada
+  {ico:'🎓', name:'University of Toronto', addr:'St George, Toronto', lat:43.6629, lng:-79.3957},
+  {ico:'🎓', name:'McGill University', addr:'Downtown, Montreal', lat:45.5048, lng:-73.5772},
+  {ico:'🎓', name:'UBC Vancouver', addr:'Point Grey, Vancouver', lat:49.2606, lng:-123.2460},
+  {ico:'✈️', name:'Toronto Pearson Airport', addr:'Mississauga, Ontario', lat:43.6777, lng:-79.6248},
+  {ico:'✈️', name:'Vancouver Int. Airport', addr:'Richmond, BC', lat:49.1967, lng:-123.1815},
+  {ico:'🛍️', name:'Eaton Centre', addr:'Yonge St, Toronto', lat:43.6544, lng:-79.3807},
+  {ico:'🏢', name:'Downtown Toronto', addr:'Financial District, Toronto', lat:43.6481, lng:-79.3819},
+];
+
+let searchTimers = {};
+function searchPlace(type, val) {
+  const resId = type === 'from' ? 'fromResults' : 'toResults';
+  const el = document.getElementById(resId);
+  clearTimeout(searchTimers[type]);
+  if (!val.trim()) { el.classList.remove('show'); return; }
+  el.classList.add('show');
+  const q = val.toLowerCase();
+  const matches = LOCATIONS.filter(l =>
+    l.name.toLowerCase().includes(q) || l.addr.toLowerCase().includes(q)
+  ).slice(0, 6);
+  if (!matches.length) {
+    el.innerHTML = '<div class="sr-loading">No locations found</div>'; return;
+  }
+  el.innerHTML = matches.map(l =>
+    `<div class="sr-item" onclick="pickPlace('${type}',${l.lat},${l.lng},'${l.name.replace(/'/g,"\\'")}','${l.addr.replace(/'/g,"\\'")}')">
+      <span class="sr-icon">${l.ico}</span>
+      <div><div class="sr-name">${l.name}</div><div class="sr-addr">${l.addr}</div></div>
+    </div>`
+  ).join('');
+}
+
+function pickPlace(type, lat, lng, name, addr) {
+  const inId = type === 'from' ? 'fromSearch' : 'toSearch';
+  const resId = type === 'from' ? 'fromResults' : 'toResults';
+  document.getElementById(inId).value = name + (addr ? ', ' + addr.split(',')[0] : '');
+  document.getElementById(resId).classList.remove('show');
+  if (type === 'from') { ST.fromLat = parseFloat(lat); ST.fromLng = parseFloat(lng); ST.fromName = name; }
+  else { ST.toLat = parseFloat(lat); ST.toLng = parseFloat(lng); ST.toName = name; }
+  checkRoute();
+}
+
+function haversine(lat1, lon1, lat2, lon2) {
+  const R = 6371, dLat = (lat2-lat1)*Math.PI/180, dLon = (lon2-lon1)*Math.PI/180;
+  const a = Math.sin(dLat/2)**2 + Math.cos(lat1*Math.PI/180)*Math.cos(lat2*Math.PI/180)*Math.sin(dLon/2)**2;
+  return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+}
+
+function checkRoute() {
+  if (!ST.fromLat || !ST.toLat) return;
+  const dist = haversine(ST.fromLat, ST.fromLng, ST.toLat, ST.toLng);
+  ST.distKm = Math.round(dist * 10) / 10;
+  ST.driveMins = Math.round(dist / 0.4); // ~24 km/h city avg
+  ST.baseFare = Math.round(35 + dist * 18);
+  document.getElementById('rcFrom').textContent = ST.fromName;
+  document.getElementById('rcTo').textContent = ST.toName;
+  document.getElementById('rcDist').textContent = ST.distKm;
+  document.getElementById('rcTime').textContent = ST.driveMins;
+  document.getElementById('rcBase').textContent = ST.baseFare;
+  document.getElementById('routeCard').classList.add('show');
+  document.getElementById('locBtn').disabled = false;
+  buildRides();
+}
+
+// ── RIDES ──
+function buildRides() {
+  ST.passengers = [{name:'You (Student)', rel:'🎓', discount:true}];
+  renderPax();
+  document.getElementById('rideList').innerHTML = RIDES_DEF.map((r,i) => {
+    const orig = Math.round(r.base + ST.distKm * r.perKm);
+    const disc = Math.round(orig * 0.7);
+    return `<div class="ride-card${i===1?' sel':''}" id="rc${i}" onclick="pickRide(${i},${orig},${disc})">
+      <span class="re">${r.emo}</span>
+      <div class="ri"><div class="rname">${r.name}</div><div class="rmeta">${ST.distKm} km · ~${ST.driveMins} min</div></div>
+      <div class="rprices"><div class="rorig">₹${orig}</div><div class="rnew">₹${disc}</div></div>
+      <div class="rtag">${r.tag||'SAVE 30%'}</div>
+    </div>`;
+  }).join('');
+  const d1 = RIDES_DEF[1], orig1 = Math.round(d1.base + ST.distKm * d1.perKm);
+  ST.ride = {name: d1.name, emo: d1.emo, orig: orig1, disc: Math.round(orig1*0.7)};
+}
+
+function pickRide(i, orig, disc) {
+  document.querySelectorAll('.ride-card').forEach(c => c.classList.remove('sel'));
+  document.getElementById('rc'+i).classList.add('sel');
+  ST.ride = {name: RIDES_DEF[i].name, emo: RIDES_DEF[i].emo, orig, disc};
+}
+
+// ── PASSENGERS ──
+function renderPax() {
+  document.getElementById('pList').innerHTML = ST.passengers.map(p => `
+    <div class="pitem">
+      <div class="pavatar">${p.rel}</div>
+      <div><div class="pname">${p.name}</div><div class="psub">${p.discount?'Student discount applied':'Standard fare'}</div></div>
+      ${p.discount?'<div class="pbadge">-30%</div>':''}
+      <span class="pchk">✓</span>
+    </div>`).join('');
+}
+function pickRel(btn,emoji) { document.querySelectorAll('.rbtn').forEach(b=>b.classList.remove('sel')); btn.classList.add('sel'); ST.modalEmoji=emoji; }
+function openModal() { document.getElementById('modalOv').classList.add('show'); }
+function closeModal() { document.getElementById('modalOv').classList.remove('show'); document.getElementById('pName').value=''; document.querySelectorAll('.rbtn').forEach(b=>b.classList.remove('sel')); ST.modalEmoji='🤷'; }
+function addPerson() {
+  const n = document.getElementById('pName').value.trim();
+  if(!n) return;
+  ST.passengers.push({name:n, rel:ST.modalEmoji, discount:false});
+  renderPax(); closeModal();
+}
+
+// ── SUMMARY ──
+function buildSummary() {
+  const r = ST.ride, np = ST.passengers.length;
+  const extra = (np-1) * Math.round(r.orig * 0.35);
+  const totalOrig = r.orig + extra;
+  const totalFinal = r.disc + Math.round(extra * 0.85);
+  ST.saving = totalOrig - totalFinal;
+  document.getElementById('sumCard').innerHTML = `
+    <div class="sum-row"><span class="slbl">From</span><span class="sval">${ST.fromName}</span></div>
+    <div class="sum-row"><span class="slbl">To</span><span class="sval">${ST.toName}</span></div>
+    <div class="sum-row"><span class="slbl">Distance</span><span class="sval">${ST.distKm} km · ~${ST.driveMins} min</span></div>
+    <div class="sum-row"><span class="slbl">Ride</span><span class="sval">${r.emo} ${r.name}</span></div>
+    <div class="sum-row"><span class="slbl">Passengers</span><span class="sval">${ST.passengers.map(p=>p.rel+' '+p.name.split(' ')[0]).join(', ')}</span></div>
+    <div class="sum-row"><span class="slbl">Original fare</span><span class="sval" style="text-decoration:line-through;color:#444">₹${totalOrig}</span></div>
+    <div class="sum-row"><span class="slbl">Student discount</span><span class="sval g">-30%</span></div>
+    <div class="sum-row"><span class="slbl">Total</span><span class="sval big">₹${totalFinal}</span></div>`;
+  document.getElementById('totalSave').textContent = `₹${ST.saving} saved`;
+  document.getElementById('liveSave').textContent = `₹${ST.saving} saved`;
+  document.getElementById('finalSave').textContent = `₹${ST.saving} saved`;
+  document.getElementById('paxRow').innerHTML = ST.passengers.map(p=>`<div class="pchip"><div class="pcdot"></div>${p.rel} ${p.name.split(' ')[0]}</div>`).join('');
+  document.getElementById('arrivalCard').innerHTML = `
+    <div class="sum-row"><span class="slbl">Trip</span><span class="sval">${ST.fromName.split(',')[0]} → ${ST.toName.split(',')[0]}</span></div>
+    <div class="sum-row"><span class="slbl">Distance</span><span class="sval">${ST.distKm} km</span></div>
+    <div class="sum-row"><span class="slbl">Ride</span><span class="sval">${r.emo} ${r.name}</span></div>
+    <div class="sum-row"><span class="slbl">Passengers</span><span class="sval">${ST.passengers.length}</span></div>`;
+}
+
+// ── TOAST NOTIFICATIONS ──
+function showToast(emoji, title, msg, color) {
+  let wrap = document.getElementById('toastWrap');
+  if (!wrap) {
+    wrap = document.createElement('div');
+    wrap.id = 'toastWrap';
+    wrap.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:9999;display:flex;flex-direction:column;gap:10px;width:360px;max-width:calc(100vw - 32px);pointer-events:none';
+    document.body.appendChild(wrap);
+  }
+  const t = document.createElement('div');
+  t.style.cssText = `background:#141414;border:1px solid ${color||'#00c853'};border-radius:16px;padding:14px 18px;display:flex;align-items:flex-start;gap:12px;box-shadow:0 8px 32px rgba(0,0,0,0.6);animation:toastIn .3s ease;pointer-events:auto`;
+  t.innerHTML = `<span style="font-size:22px;flex-shrink:0">${emoji}</span>
+    <div><div style="font-family:Syne,sans-serif;font-weight:800;font-size:14px;margin-bottom:3px;color:#f0f0f0">${title}</div>
+    <div style="font-size:12px;color:#888;line-height:1.4">${msg}</div></div>`;
+  if (!document.getElementById('toastStyle')) {
+    const s = document.createElement('style');
+    s.id = 'toastStyle';
+    s.textContent = '@keyframes toastIn{from{opacity:0;transform:translateY(-12px)}to{opacity:1;transform:translateY(0)}} @keyframes toastOut{from{opacity:1}to{opacity:0;transform:translateY(-8px)}}';
+    document.head.appendChild(s);
+  }
+  wrap.appendChild(t);
+  setTimeout(() => { t.style.animation = 'toastOut .3s ease forwards'; setTimeout(() => t.remove(), 300); }, 4000);
+}
+
+// ── LIVE MAP & TRACKING ──
+let leafMap = null, cabMarker = null, routeLine = null, trackInterval = null;
+let pickupLat, pickupLng, destLat, destLng;
+let cabLat, cabLng;
+let trackPhase = 'idle'; // idle → approach → waiting → trip → done
+let trailPolyline = null, trailCoords = [];
+
+// Speed: approach ~30 km/h, trip ~25 km/h city speed, tick every 1 second real time
+// We compress time: 1 real second = 6 simulated seconds (10x speedup for demo)
+const SPEED_APPROACH_KMH = 30;
+const SPEED_TRIP_KMH = 25;
+const TICK_MS = 1000;       // 1 real second per tick
+const TIME_COMPRESS = 6;    // each tick = 6 sim-seconds
+const WAIT_SECS = 30;       // cab waits 30 real seconds at pickup
+
+function getCarSVG(emo) {
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 44 44" width="44" height="44">
+  <circle cx="22" cy="22" r="20" fill="rgba(0,200,83,0.18)" stroke="#00c853" stroke-width="1.5"/>
+  <text x="22" y="29" text-anchor="middle" font-size="20">${emo}</text>
+</svg>`;
+}
+const PICKUP_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 44" width="32" height="44">
+  <circle cx="16" cy="16" r="14" fill="#00c853" stroke="#000" stroke-width="1.5"/>
+  <text x="16" y="21" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">P</text>
+  <polygon points="16,44 8,28 24,28" fill="#00c853"/>
+</svg>`;
+const DEST_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 44" width="32" height="44">
+  <circle cx="16" cy="16" r="14" fill="#fff" stroke="#00c853" stroke-width="2"/>
+  <text x="16" y="21" text-anchor="middle" font-size="13" fill="#000" font-weight="bold">D</text>
+  <polygon points="16,44 8,28 24,28" fill="#fff"/>
+</svg>`;
+
+function startTracking() {
+  go('s7');
+  setTimeout(() => initMap(), 200);
+}
+
+function initMap() {
+  if (leafMap) { leafMap.remove(); leafMap = null; }
+  trailCoords = [];
+  trackPhase = 'approach';
+
+  pickupLat = ST.fromLat; pickupLng = ST.fromLng;
+  destLat   = ST.toLat;   destLng   = ST.toLng;
+
+  // Cab starts exactly 2km north-east of pickup — clean offset, no randomness
+  const kmPerDeg = 111;
+  cabLat = pickupLat + 2 / kmPerDeg;
+  cabLng = pickupLng + 2 / kmPerDeg;
+
+  leafMap = L.map('map', {zoomControl:true, attributionControl:true}).setView([pickupLat, pickupLng], 14);
+  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {attribution:'© OpenStreetMap', maxZoom:19}).addTo(leafMap);
+
+  const rideEmo = ST.ride ? ST.ride.emo : '🚗';
+  const carIcon    = L.divIcon({html:getCarSVG(rideEmo), iconSize:[44,44], iconAnchor:[22,22], className:''});
+  const pickupIcon = L.divIcon({html:PICKUP_SVG, iconSize:[32,44], iconAnchor:[16,44], className:''});
+  const destIcon   = L.divIcon({html:DEST_SVG,   iconSize:[32,44], iconAnchor:[16,44], className:''});
+
+  cabMarker = L.marker([cabLat, cabLng], {icon:carIcon, zIndexOffset:1000}).addTo(leafMap);
+  L.marker([pickupLat, pickupLng], {icon:pickupIcon}).addTo(leafMap)
+    .bindTooltip(ST.fromName.split(',')[0], {permanent:true, direction:'top', className:'', offset:[0,-44]});
+  L.marker([destLat, destLng], {icon:destIcon}).addTo(leafMap)
+    .bindTooltip(ST.toName.split(',')[0], {permanent:true, direction:'top', className:'', offset:[0,-44]});
+
+  // Dashed approach line + solid trip line
+  L.polyline([[cabLat,cabLng],[pickupLat,pickupLng]], {color:'#555', weight:2, dashArray:'5,7', opacity:0.6}).addTo(leafMap);
+  routeLine = L.polyline([[pickupLat,pickupLng],[destLat,destLng]], {color:'#00c853', weight:3, dashArray:'6,8', opacity:0.4}).addTo(leafMap);
+
+  // Fit all 3 points
+  leafMap.fitBounds([[Math.min(cabLat,pickupLat,destLat)-0.003, Math.min(cabLng,pickupLng,destLng)-0.003],
+                     [Math.max(cabLat,pickupLat,destLat)+0.003, Math.max(cabLng,pickupLng,destLng)+0.003]], {padding:[28,28]});
+
+  // Initial ETA
+  const distApproach = haversine(cabLat, cabLng, pickupLat, pickupLng);
+  const etaMins = Math.ceil(distApproach / SPEED_APPROACH_KMH * 60);
+  document.getElementById('etaMin').textContent = etaMins;
+  document.getElementById('etaDist').textContent = distApproach.toFixed(1) + ' km';
+  document.getElementById('driverEta').textContent = etaMins + ' min';
+
+  showToast(rideEmo,'Driver Found!',`Rohit Sharma is ${etaMins} min away · ${distApproach.toFixed(1)} km`,'#00c853');
+  document.getElementById('phaseIco').textContent = rideEmo;
+
+  startApproach();
+}
+
+// ── PHASE 1: APPROACH ──
+function startApproach() {
+  trackPhase = 'approach';
+  clearInterval(trackInterval);
+
+  trackInterval = setInterval(() => {
+    const distToPickup = haversine(cabLat, cabLng, pickupLat, pickupLng);
+
+    if (distToPickup < 0.015) {
+      // Snap exactly to pickup
+      cabLat = pickupLat; cabLng = pickupLng;
+      cabMarker.setLatLng([cabLat, cabLng]);
+      clearInterval(trackInterval);
+      onDriverArrived();
+      return;
+    }
+
+    // Move cab straight toward pickup at SPEED_APPROACH_KMH
+    const simSecsPerTick = TIME_COMPRESS;
+    const distPerTick = SPEED_APPROACH_KMH / 3600 * simSecsPerTick; // km per tick
+    const bearing = getBearing(cabLat, cabLng, pickupLat, pickupLng);
+    const moved = Math.min(distPerTick, distToPickup);
+    const [nLat, nLng] = movePoint(cabLat, cabLng, bearing, moved);
+    cabLat = nLat; cabLng = nLng;
+
+    cabMarker.setLatLng([cabLat, cabLng]);
+    trailCoords.push([cabLat, cabLng]);
+    redrawTrail('#888');
+
+    keepInView(cabLat, cabLng);
+
+    // Update ETA
+    const etaMins = Math.max(1, Math.ceil(haversine(cabLat, cabLng, pickupLat, pickupLng) / SPEED_APPROACH_KMH * 60));
+    document.getElementById('etaMin').textContent = etaMins;
+    document.getElementById('etaDist').textContent = haversine(cabLat, cabLng, pickupLat, pickupLng).toFixed(1) + ' km';
+    document.getElementById('driverEta').textContent = etaMins + ' min';
+  }, TICK_MS);
+}
+
+// ── PHASE 2: WAITING AT PICKUP ──
+let waitCountdown = WAIT_SECS;
+function onDriverArrived() {
+  trackPhase = 'waiting';
+  waitCountdown = WAIT_SECS;
+
+  document.getElementById('mapTitle').textContent = 'Driver arrived 📍';
+  document.getElementById('phaseIco').textContent = '⏳';
+  document.getElementById('phaseLbl').textContent = 'Waiting for you';
+  document.getElementById('etaLbl').textContent = 'sec wait';
+  document.getElementById('etaDistLbl').textContent = 'at pickup';
+  document.getElementById('etaDist').textContent = '0.0 km';
+  document.getElementById('driverEta').textContent = 'Here';
+
+  showToast('📍','Driver Arrived!',`Rohit Sharma is waiting at ${ST.fromName.split(',')[0]}. Please come down.`,'#f5a623');
+
+  // Zoom into pickup
+  leafMap.flyTo([pickupLat, pickupLng], 16, {animate:true, duration:1.2});
+
+  clearInterval(trackInterval);
+  trackInterval = setInterval(() => {
+    waitCountdown--;
+    document.getElementById('etaMin').textContent = waitCountdown;
+    document.getElementById('driverEta').textContent = waitCountdown + 's';
+    if (waitCountdown <= 0) {
+      clearInterval(trackInterval);
+      startTrip();
+    }
+  }, 1000);
+}
+
+// ── PHASE 3: TRIP ──
+function startTrip() {
+  trackPhase = 'trip';
+  trailCoords = [];
+
+  document.getElementById('mapTitle').textContent = 'On your way 🛣️';
+  document.getElementById('phaseIco').textContent = '🛣️';
+  document.getElementById('phaseLbl').textContent = 'In Ride';
+  document.getElementById('etaLbl').textContent = 'min to dest.';
+  document.getElementById('etaDistLbl').textContent = 'to destination';
+  document.getElementById('dsubTxt').textContent = '⭐ 4.92 · En route · MH02 AB 1234';
+
+  // Make trip route line solid
+  if (routeLine) leafMap.removeLayer(routeLine);
+  routeLine = L.polyline([[pickupLat,pickupLng],[destLat,destLng]], {color:'#00c853', weight:4, opacity:0.7}).addTo(leafMap);
+
+  // Zoom out to show full route
+  leafMap.fitBounds([[Math.min(pickupLat,destLat)-0.003, Math.min(pickupLng,destLng)-0.003],
+                     [Math.max(pickupLat,destLat)+0.003, Math.max(pickupLng,destLng)+0.003]], {padding:[40,40], animate:true, duration:1});
+
+  const totalDist = haversine(pickupLat, pickupLng, destLat, destLng);
+  const etaMins = Math.ceil(totalDist / SPEED_TRIP_KMH * 60);
+  document.getElementById('etaMin').textContent = etaMins;
+  document.getElementById('etaDist').textContent = totalDist.toFixed(1) + ' km';
+  document.getElementById('driverEta').textContent = etaMins + ' min';
+
+  showToast(ST.ride ? ST.ride.emo : '🚗','Trip Started!',`Heading to ${ST.toName.split(',')[0]} · ${totalDist.toFixed(1)} km · ~${etaMins} min`,'#00c853');
+
+  clearInterval(trackInterval);
+  trackInterval = setInterval(() => {
+    const distToDest = haversine(cabLat, cabLng, destLat, destLng);
+
+    if (distToDest < 0.02) {
+      cabLat = destLat; cabLng = destLng;
+      cabMarker.setLatLng([cabLat, cabLng]);
+      clearInterval(trackInterval);
+      onTripComplete();
+      return;
+    }
+
+    const simSecsPerTick = TIME_COMPRESS;
+    const distPerTick = SPEED_TRIP_KMH / 3600 * simSecsPerTick;
+    const bearing = getBearing(cabLat, cabLng, destLat, destLng);
+    const moved = Math.min(distPerTick, distToDest);
+    const [nLat, nLng] = movePoint(cabLat, cabLng, bearing, moved);
+    cabLat = nLat; cabLng = nLng;
+
+    cabMarker.setLatLng([cabLat, cabLng]);
+    trailCoords.push([cabLat, cabLng]);
+    redrawTrail('#00c853');
+
+    keepInView(cabLat, cabLng);
+
+    const distLeft = haversine(cabLat, cabLng, destLat, destLng);
+    const etaMins = Math.max(1, Math.ceil(distLeft / SPEED_TRIP_KMH * 60));
+    document.getElementById('etaMin').textContent = etaMins;
+    document.getElementById('etaDist').textContent = distLeft.toFixed(1) + ' km';
+    document.getElementById('driverEta').textContent = etaMins + ' min';
+  }, TICK_MS);
+}
+
+// ── PHASE 4: ARRIVED ──
+function onTripComplete() {
+  trackPhase = 'done';
+  showToast('🎉','You\'ve Arrived!',`Welcome to ${ST.toName.split(',')[0]}. Trip complete.`,'#00c853');
+  setTimeout(() => showArrived(), 2500);
+}
+
+// ── HELPERS ──
+function getBearing(lat1, lng1, lat2, lng2) {
+  const φ1 = lat1 * Math.PI/180, φ2 = lat2 * Math.PI/180;
+  const Δλ = (lng2 - lng1) * Math.PI/180;
+  const y = Math.sin(Δλ) * Math.cos(φ2);
+  const x = Math.cos(φ1)*Math.sin(φ2) - Math.sin(φ1)*Math.cos(φ2)*Math.cos(Δλ);
+  return Math.atan2(y, x);
+}
+
+function movePoint(lat, lng, bearing, distKm) {
+  const R = 6371;
+  const φ1 = lat * Math.PI/180;
+  const λ1 = lng * Math.PI/180;
+  const d = distKm / R;
+  const φ2 = Math.asin(Math.sin(φ1)*Math.cos(d) + Math.cos(φ1)*Math.sin(d)*Math.cos(bearing));
+  const λ2 = λ1 + Math.atan2(Math.sin(bearing)*Math.sin(d)*Math.cos(φ1), Math.cos(d)-Math.sin(φ1)*Math.sin(φ2));
+  return [φ2 * 180/Math.PI, λ2 * 180/Math.PI];
+}
+
+function redrawTrail(color) {
+  if (trailPolyline) leafMap.removeLayer(trailPolyline);
+  if (trailCoords.length > 1) {
+    trailPolyline = L.polyline(trailCoords, {color, weight:3, opacity:0.7}).addTo(leafMap);
+  }
+}
+
+function keepInView(lat, lng) {
+  if (leafMap && !leafMap.getBounds().contains([lat, lng])) {
+    leafMap.panTo([lat, lng], {animate:true, duration:0.8});
+  }
+}
+
+function showArrived() {
+  clearInterval(trackInterval);
+  if (leafMap) { leafMap.remove(); leafMap = null; }
+  go('s8');
+}
+
+// ── NAVIGATION ──
+function go(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+function resetAll() {
+  clearInterval(trackInterval);
+  if (leafMap) { leafMap.remove(); leafMap = null; }
+  Object.assign(ST, {userLat:null,userLng:null,fromLat:null,fromLng:null,fromName:'',toLat:null,toLng:null,toName:'',distKm:0,driveMins:0,baseFare:0,ride:null,passengers:[],saving:0,modalEmoji:'🤷'});
+  document.getElementById('fileInput').value = '';
+  document.getElementById('fileRow').classList.remove('show');
+  document.getElementById('uploadZone').style.borderColor = '';
+  document.getElementById('verifyBtn').disabled = true;
+  document.getElementById('fromSearch').value = '';
+  document.getElementById('toSearch').value = '';
+  document.getElementById('fromResults').classList.remove('show');
+  document.getElementById('toResults').classList.remove('show');
+  document.getElementById('routeCard').classList.remove('show');
+  document.getElementById('locBtn').disabled = true;
+  document.getElementById('mapTitle').textContent = 'Driver on the way';
+  document.getElementById('phaseIco').textContent = '🚗';  document.getElementById('phaseLbl').textContent = 'Approaching';
+  document.getElementById('etaLbl').textContent = 'min away';
+  document.getElementById('etaDistLbl').textContent = 'to pickup';
+  document.getElementById('dsubTxt').textContent = '⭐ 4.92 · White Swift Dzire · MH02 AB 1234';
+  trailCoords = []; trailPolyline = null;
+  ['v1','v2','v3'].forEach(id => {
+    const el = document.getElementById(id); el.className = 'vstep';
+    const v = el.querySelector('.vi'); v.textContent = '○'; v.style.color = '';
+  });
+  go('s1');
+}
+
+// Drag-drop
+const uz = document.getElementById('uploadZone');
+uz.addEventListener('dragover', e => { e.preventDefault(); uz.classList.add('drag'); });
+uz.addEventListener('dragleave', () => uz.classList.remove('drag'));
+uz.addEventListener('drop', e => {
+  e.preventDefault(); uz.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (f) { document.getElementById('fileName').textContent = f.name; document.getElementById('fileRow').classList.add('show'); uz.style.borderColor='#00c853'; document.getElementById('verifyBtn').disabled=false; }
+});
+</script>
+</body>
+</html>
